@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>O Paradoxo da Inovação</title>
+    
+    <!-- Tailwind CSS para Estilização -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- React & ReactDOM -->
+    <script src="https://unpkg.com/react@18.2.0/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.production.min.js" crossorigin></script>
+    
+    <!-- Babel (Traduz o React/JSX direto no navegador do usuário) -->
+    <script src="https://unpkg.com/@babel/standalone@7.23.1/babel.min.js"></script>
+
+    <!-- Dependências obrigatórias para os gráficos funcionarem -->
+    <script src="https://unpkg.com/react-is@18.2.0/umd/react-is.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/prop-types@15.8.1/prop-types.min.js"></script>
+    
+    <!-- Recharts (Biblioteca de Gráficos na versão estável 2.12.7) -->
+    <script src="https://unpkg.com/recharts@2.12.7/umd/Recharts.js"></script>
+
+    <style>
+        body { 
+            font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; 
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+        }
+        /* Ajuste para evitar que os gráficos sumam em telas pequenas */
+        .recharts-wrapper {
+            width: 100% !important;
+        }
+    </style>
+</head>
+<body>
+    <!-- Aqui é onde o React vai injetar o Infográfico -->
+    <div id="root"></div>
+
+    <!-- Script principal da aplicação -->
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+        const { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Cell } = window.Recharts;
+
+        // --- Ícones Desenhados à Mão (Garante que não dependemos de links externos que podem quebrar) ---
+        const IconTrendingUp = ({className}) => <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg>;
+        const IconTrendingDown = ({className}) => <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 18 13.5 8.5 8.5 13.5 1 6"></polyline><polyline points="17 18 23 18 23 12"></polyline></svg>;
+        const IconAlertTriangle = ({className}) => <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>;
+        const IconLightbulb = ({className}) => <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.9 1.3 1.5 1.5 2.5"></path><path d="M9 18h6"></path><path d="M10 22h4"></path></svg>;
+        const IconShieldCheck = ({className}) => <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path d="m9 12 2 2 4-4"></path></svg>;
+        const IconTarget = ({className}) => <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg>;
+        const IconZap = ({className}) => <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>;
+        const IconMapPin = ({className}) => <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path><circle cx="12" cy="10" r="3"></circle></svg>;
+        const IconDollarSign = ({className}) => <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="2" x2="12" y2="22"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>;
+        const IconBrainCircuit = ({className}) => <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"></path><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"></path><path d="M15 13a4.5 4.5 0 0 1-3-4"></path><path d="M6.003 5.125A3 3 0 0 0 6.401 6.5"></path><path d="M3.477 10.896a4 4 0 0 1 .585-.396"></path><path d="M6 18a4 4 0 0 1-1.968-.524"></path><path d="M12 13h4"></path><path d="M12 18h6a2 2 0 0 1 2 2v1"></path><path d="M12 8h8"></path><path d="M16 8V5a2 2 0 0 1 2-2"></path><circle cx="16" cy="13" r=".5"></circle><circle cx="18" cy="3" r=".5"></circle><circle cx="20" cy="21" r=".5"></circle><circle cx="20" cy="8" r=".5"></circle></svg>;
+        const IconInfo = ({className}) => <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg>;
+
+        // --- Dados Reais ---
+        const rankingData = [
+            { year: '2015', Brasil: 70, India: 81, China: 29 },
+            { year: '2018', Brasil: 64, India: 57, China: 17 },
+            { year: '2021', Brasil: 57, India: 46, China: 12 },
+            { year: '2025', Brasil: 52, India: 38, China: 10 },
+        ];
+
+        const investimentoData = [
+            { country: 'China', value: 2.55, color: '#111827' },
+            { country: 'Brasil', value: 1.19, color: '#e11d48' },
+            { country: 'Índia', value: 0.64, color: '#2563eb' },
+        ];
+
+        const leiDoBemData = [
+            { regiao: 'Sudeste', valor: 36.54, empresas: 2425 },
+            { regiao: 'Sul', valor: 9.54, empresas: 1345 },
+            { regiao: 'C. Oeste', valor: 2.53, empresas: 186 },
+            { regiao: 'Nordeste', valor: 1.62, empresas: 214 },
+            { regiao: 'Norte', valor: 1.36, empresas: 82 },
+        ];
+
+        // --- Hook para Animação Visual ao Rolar a Tela ---
+        const useIntersectionObserver = (options) => {
+            const [isVisible, setIsVisible] = useState(false);
+            const domRef = useRef(null);
+
+            useEffect(() => {
+                const observer = new IntersectionObserver((entries) => {
+                    entries.forEach((entry) => {
+                        if (entry.isIntersecting) {
+                            setIsVisible(true);
+                        }
+                    });
+                }, options);
+                
+                const currentRef = domRef.current;
+                if (currentRef) observer.observe(currentRef);
+                return () => {
+                    if (currentRef) observer.unobserve(currentRef);
+                };
+            }, [options]);
+
+            return [domRef, isVisible];
+        };
+
+        const FadeIn = ({ children, delay = 0 }) => {
+            const [ref, isVisible] = useIntersectionObserver({ threshold: 0.1 });
+            return (
+                <div
+                    ref={ref}
+                    style={{ transitionDelay: `${delay}ms`, transitionProperty: 'opacity, transform', transitionDuration: '1000ms', transitionTimingFunction: 'cubic-bezier(0, 0, 0.2, 1)' }}
+                    className={`${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-12'}`}
+                >
+                    {children}
+                </div>
+            );
+        };
+
+        // --- Componente Interativo de Nota ---
+        const NotaDidatica = ({ titulo, texto }) => (
+            <div className="bg-slate-100/50 border border-slate-200 rounded-xl p-4 mt-4 flex items-start space-x-3">
+                <IconInfo className="text-blue-500 w-5 h-5 shrink-0 mt-0.5" />
+                <div>
+                    <h5 className="font-bold text-sm text-slate-700">{titulo}</h5>
+                    <p className="text-sm text-slate-500 leading-relaxed">{texto}</p>
+                </div>
+            </div>
+        );
+
+        // --- COMPONENTE PRINCIPAL ---
+        function InnovationInfographic() {
+            return (
+                <div className="font-sans bg-white text-slate-900 selection:bg-blue-200">
+                    
+                    {/* CAPA DA APRESENTAÇÃO */}
+                    <section className="min-h-screen flex flex-col justify-center items-center px-6 py-20 text-center relative">
+                        <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-blue-600 via-rose-600 to-slate-900"></div>
+                        <FadeIn>
+                            <p className="text-sm md:text-base font-bold tracking-widest uppercase text-slate-500 mb-4">A Divergência Estratégica (2015-2025)</p>
+                            <h1 className="text-5xl md:text-8xl font-black tracking-tighter leading-tight mb-8 max-w-5xl">
+                                O Paradoxo da <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-rose-600">Inovação.</span>
+                            </h1>
+                            <p className="text-xl md:text-3xl font-light text-slate-600 max-w-3xl mx-auto leading-relaxed mb-8">
+                                Em 2015, o Brasil liderava a Índia no ranking global de inovação. Hoje, a Índia está <strong className="font-bold text-slate-900">14 posições</strong> à nossa frente.
+                            </p>
+                            
+                            <div className="max-w-2xl mx-auto bg-slate-50 border border-slate-100 rounded-2xl p-6 text-left shadow-sm">
+                                <p className="text-slate-600 leading-relaxed text-sm md:text-base">
+                                    <strong>O Contexto:</strong> Nos últimos 10 anos, assistimos a uma reconfiguração global do poder tecnológico. O que parecia uma corrida definida por recursos financeiros e talentos revelou-se, na verdade, um jogo brutal de consistência estratégica. Vamos entender como os números contam essa história.
+                                </p>
+                            </div>
+                        </FadeIn>
+                        <div className="mt-16 animate-bounce text-slate-400">
+                            <IconTrendingDown className="w-8 h-8" />
+                        </div>
+                    </section>
+
+                    {/* SEÇÃO 1: O RANKING */}
+                    <section className="py-24 bg-slate-50 px-6 border-t border-slate-200">
+                        <div className="max-w-6xl mx-auto">
+                            <FadeIn>
+                                <h2 className="text-4xl md:text-6xl font-bold tracking-tight mb-6 text-center">A Ultrapassagem.</h2>
+                                <p className="text-lg md:text-xl text-slate-500 text-center max-w-3xl mx-auto mb-16">
+                                    Enquanto o Brasil sofreu com instabilidades e recuperações lentas, potências asiáticas executaram planos de Estado de longo prazo.
+                                </p>
+                            </FadeIn>
+                            
+                            <div className="grid md:grid-cols-2 gap-16 items-center">
+                                <FadeIn delay={200}>
+                                    <div className="space-y-8">
+                                        <div className="flex items-center space-x-4 md:space-x-6 border-l-4 border-rose-600 pl-4 md:pl-6">
+                                            <div className="text-4xl md:text-5xl font-black text-rose-600 shrink-0">70º<span className="text-xl md:text-2xl text-rose-400">➔</span>52º</div>
+                                            <div>
+                                                <h3 className="text-lg md:text-xl font-bold">Brasil</h3>
+                                                <p className="text-slate-500 text-sm md:text-base">Avanço contido. Refém de ciclos políticos e contingenciamentos.</p>
+                                            </div>
+                                        </div>
+                                        
+                                        <div className="flex items-center space-x-4 md:space-x-6 border-l-4 border-blue-600 pl-4 md:pl-6">
+                                            <div className="text-4xl md:text-5xl font-black text-blue-600 shrink-0">81º<span className="text-xl md:text-2xl text-blue-400">➔</span>38º</div>
+                                            <div>
+                                                <h3 className="text-lg md:text-xl font-bold">Índia</h3>
+                                                <p className="text-slate-500 text-sm md:text-base">Salto estrutural. 1ª colocada mundial entre países de renda média-baixa.</p>
+                                            </div>
+                                        </div>
+
+                                        <div className="flex items-center space-x-4 md:space-x-6 border-l-4 border-slate-900 pl-4 md:pl-6">
+                                            <div className="text-4xl md:text-5xl font-black text-slate-900 shrink-0">29º<span className="text-xl md:text-2xl text-slate-600">➔</span>10º</div>
+                                            <div>
+                                                <h3 className="text-lg md:text-xl font-bold">China</h3>
+                                                <p className="text-slate-500 text-sm md:text-base">O maior emparelhamento tecnológico da história moderna.</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </FadeIn>
+
+                                <FadeIn delay={400}>
+                                    <div className="bg-white p-4 md:p-6 rounded-3xl shadow-[0_20px_50px_rgba(8,_112,_184,_0.07)] border border-slate-100">
+                                        <h3 className="text-center font-bold text-slate-800 mb-2">Índice Global de Inovação</h3>
+                                        
+                                        <div className="h-64 md:h-80 w-full mt-4">
+                                            <ResponsiveContainer width="100%" height="100%">
+                                                <LineChart data={rankingData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                                                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                                                    <XAxis dataKey="year" axisLine={false} tickLine={false} tick={{fill: '#64748b', fontWeight: 'bold'}} />
+                                                    <YAxis reversed axisLine={false} tickLine={false} tick={{fill: '#64748b'}} domain={[1, 90]} />
+                                                    <Tooltip cursor={{ stroke: '#cbd5e1', strokeWidth: 1, strokeDasharray: '5 5' }} contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 25px rgba(0,0,0,0.1)' }} />
+                                                    <Legend iconType="circle" wrapperStyle={{ paddingTop: '20px' }}/>
+                                                    <Line type="monotone" dataKey="Brasil" name="Brasil" stroke="#e11d48" strokeWidth={4} dot={{r: 5}} activeDot={{r: 8}} />
+                                                    <Line type="monotone" dataKey="India" name="Índia" stroke="#2563eb" strokeWidth={4} dot={{r: 5}} activeDot={{r: 8}} />
+                                                    <Line type="monotone" dataKey="China" name="China" stroke="#111827" strokeWidth={4} dot={{r: 5}} activeDot={{r: 8}} />
+                                                </LineChart>
+                                            </ResponsiveContainer>
+                                        </div>
+                                        
+                                        <p className="text-xs text-slate-400 mt-6 text-center italic">
+                                            <strong>Legenda:</strong> No eixo vertical, quanto mais alto o ponto da linha se projeta, mais próximo o país está do 1º lugar global. 
+                                        </p>
+                                    </div>
+                                </FadeIn>
+                            </div>
+                        </div>
+                    </section>
+
+                    {/* SEÇÃO 2: INVESTIMENTO */}
+                    <section className="py-24 px-6 bg-slate-900 text-white">
+                        <div className="max-w-6xl mx-auto">
+                            <FadeIn>
+                                <h2 className="text-4xl md:text-6xl font-bold tracking-tight mb-8 text-center">Não é falta de dinheiro.</h2>
+                                <p className="text-xl md:text-2xl font-light text-slate-300 text-center mb-6 max-w-3xl mx-auto">
+                                    Se inovação fosse apenas baseada em volume de dinheiro em relação ao PIB, o Brasil estaria liderando.
+                                </p>
+                            </FadeIn>
+
+                            <div className="grid md:grid-cols-2 gap-12 md:gap-16 items-center mt-12">
+                                <FadeIn delay={200}>
+                                    <div className="bg-slate-800 p-6 rounded-3xl border border-slate-700">
+                                        <h3 className="text-center font-bold text-slate-300 mb-6 uppercase text-sm tracking-widest">Investimento em P&D (% do PIB)</h3>
+                                        <div className="h-64 md:h-72 w-full">
+                                            <ResponsiveContainer width="100%" height="100%">
+                                                <BarChart data={investimentoData} layout="vertical" margin={{ top: 5, right: 10, left: 20, bottom: 5 }}>
+                                                    <XAxis type="number" hide />
+                                                    <YAxis dataKey="country" type="category" axisLine={false} tickLine={false} tick={{fill: '#f8fafc', fontSize: 16, fontWeight: 'bold'}} />
+                                                    <Tooltip cursor={{fill: '#334155'}} contentStyle={{ borderRadius: '12px', border: 'none', backgroundColor: '#0f172a', color: '#fff' }} />
+                                                    <Bar dataKey="value" radius={[0, 8, 8, 0]}>
+                                                        {investimentoData.map((entry, index) => (
+                                                            <Cell key={`cell-${index}`} fill={entry.country === 'Brasil' ? '#e11d48' : entry.country === 'Índia' ? '#3b82f6' : '#94a3b8'} />
+                                                        ))}
+                                                    </Bar>
+                                                </BarChart>
+                                            </ResponsiveContainer>
+                                        </div>
+                                        <p className="text-xs text-slate-400 mt-4 text-center">
+                                            <strong>Atenção:</strong> O Brasil investe quase o dobro da Índia proporcionalmente.
+                                        </p>
+                                    </div>
+                                </FadeIn>
+
+                                <FadeIn delay={400}>
+                                    <div className="space-y-6">
+                                        <div className="bg-slate-800 p-8 rounded-3xl border border-slate-700">
+                                            <div className="text-5xl font-black text-rose-500 mb-2">1.19%</div>
+                                            <h4 className="text-lg font-bold mb-2 text-white">Esforço Brasileiro</h4>
+                                            <p className="text-slate-400 text-sm">O Brasil possui o maior volume de investimento da América Latina. O desafio não é a falta do dinheiro, mas <strong>onde</strong> e <strong>como</strong> ele é aplicado.</p>
+                                        </div>
+                                        
+                                        <div className="bg-slate-800 p-8 rounded-3xl border border-slate-700">
+                                            <div className="text-5xl font-black text-blue-400 mb-2">0.64%</div>
+                                            <h4 className="text-lg font-bold mb-2 text-white">Eficiência Indiana</h4>
+                                            <p className="text-slate-400 text-sm">A Índia nos ultrapassou com a metade do investimento relativo, focando em Deep Tech e forte integração global.</p>
+                                        </div>
+                                    </div>
+                                </FadeIn>
+                            </div>
+                        </div>
+                    </section>
+
+                    {/* SEÇÃO 3: INDIA */}
+                    <section className="py-24 bg-blue-50/50 px-6 border-b border-slate-200">
+                        <div className="max-w-6xl mx-auto">
+                            <FadeIn>
+                                <div className="flex flex-col items-center justify-center mb-16">
+                                    <h2 className="text-4xl md:text-5xl font-bold tracking-tight text-slate-900 mb-6 text-center">O Playbook Indiano</h2>
+                                    <p className="text-lg md:text-xl text-center text-slate-600 max-w-3xl">
+                                        O Estado indiano assumiu o papel de <strong>catalisador de ecossistemas</strong> e fiador de riscos.
+                                    </p>
+                                </div>
+                            </FadeIn>
+
+                            <div className="grid md:grid-cols-3 gap-8">
+                                <FadeIn delay={100}>
+                                    <div className="bg-white p-8 rounded-3xl shadow-sm border border-blue-100 h-full">
+                                        <div className="bg-blue-50 w-16 h-16 rounded-2xl flex items-center justify-center mb-6">
+                                            <IconTrendingUp className="w-8 h-8 text-blue-600" />
+                                        </div>
+                                        <div className="text-4xl font-black mb-2 text-slate-900">120+</div>
+                                        <h3 className="font-bold text-lg mb-4 text-blue-900">A Era dos Unicórnios</h3>
+                                        <p className="text-slate-600 text-sm">A Índia saltou de 4 unicórnios em 2014 para mais de 120 startups avaliadas em mais de US$ 1 Bilhão atualmente.</p>
+                                    </div>
+                                </FadeIn>
+                                
+                                <FadeIn delay={300}>
+                                    <div className="bg-white p-8 rounded-3xl shadow-sm border border-blue-100 h-full">
+                                        <div className="bg-blue-50 w-16 h-16 rounded-2xl flex items-center justify-center mb-6">
+                                            <IconDollarSign className="w-8 h-8 text-blue-600" />
+                                        </div>
+                                        <div className="text-4xl font-black mb-2 text-slate-900">FFS</div>
+                                        <h3 className="font-bold text-lg mb-4 text-blue-900">Fundo de Fundos</h3>
+                                        <p className="text-slate-600 text-sm">O governo injeta dinheiro em fundos privados sob uma condição: eles devem atrair ainda mais capital privado externo.</p>
+                                        <NotaDidatica titulo="O que é Crowding-in?" texto="É quando o investimento público atrai e encoraja o investimento privado, em vez de substituí-lo." />
+                                    </div>
+                                </FadeIn>
+
+                                <FadeIn delay={500}>
+                                    <div className="bg-white p-8 rounded-3xl shadow-sm border border-blue-100 h-full">
+                                        <div className="bg-blue-50 w-16 h-16 rounded-2xl flex items-center justify-center mb-6">
+                                            <IconBrainCircuit className="w-8 h-8 text-blue-600" />
+                                        </div>
+                                        <div className="text-4xl font-black mb-2 text-slate-900">IA & Chips</div>
+                                        <h3 className="font-bold text-lg mb-4 text-blue-900">Deep Tech Missions</h3>
+                                        <p className="text-slate-600 text-sm">Missões governamentais hiper-focadas em Inteligência Artificial que atraíram Google e o grupo Tata.</p>
+                                    </div>
+                                </FadeIn>
+                            </div>
+                        </div>
+                    </section>
+
+                    {/* SEÇÃO 4: BRASIL */}
+                    <section className="py-24 bg-white px-6">
+                        <div className="max-w-6xl mx-auto">
+                            <FadeIn>
+                                <div className="flex flex-col items-center justify-center mb-16">
+                                    <h2 className="text-4xl md:text-5xl font-bold tracking-tight text-slate-900 text-center">Os Gargalos Brasileiros</h2>
+                                </div>
+                            </FadeIn>
+
+                            <div className="grid md:grid-cols-2 gap-12 md:gap-16">
+                                <FadeIn delay={200}>
+                                    <div className="space-y-12">
+                                        <div>
+                                            <h3 className="text-2xl font-bold text-rose-600 mb-4 flex items-center"><IconAlertTriangle className="mr-3 w-8 h-8 shrink-0" /> Asfixia de Verbas (FNDCT)</h3>
+                                            <p className="text-slate-600 text-sm md:text-base leading-relaxed">
+                                                A década foi marcada pelo contingenciamento predatório. O dinheiro arrecadado de empresas que deveria ir para pesquisa foi bloqueado para o governo bater metas fiscais primárias. 
+                                            </p>
+                                            <NotaDidatica titulo="O Custo da Inconstância" texto="Quando o dinheiro falta no meio do caminho, laboratórios fecham e projetos que levam 5 anos são perdidos no 4º ano." />
+                                        </div>
+                                        
+                                        <div>
+                                            <h3 className="text-2xl font-bold text-slate-900 mb-4 flex items-center"><IconMapPin className="mr-3 w-8 h-8 shrink-0" /> Concentração da "Lei do Bem"</h3>
+                                            <p className="text-slate-600 text-sm md:text-base leading-relaxed mb-6">
+                                                Injetamos <strong>R$ 51,6 Bilhões</strong> em 2024 via renúncia fiscal. O problema? Sofre de uma concentração geográfica abissal.
+                                            </p>
+                                            
+                                            <div className="bg-slate-50 p-4 md:p-6 rounded-2xl border border-slate-200">
+                                                <h4 className="font-bold text-sm tracking-widest text-slate-500 uppercase mb-4">Renúncia Fiscal (R$ 51.6 Bi)</h4>
+                                                {leiDoBemData.map((item, idx) => (
+                                                    <div key={idx} className="flex justify-between items-center mb-3 last:mb-0 border-b border-slate-200 pb-2 last:border-0 last:pb-0">
+                                                        <span className={`font-bold ${item.regiao === 'Sudeste' ? 'text-rose-600' : 'text-slate-600'}`}>{item.regiao}</span>
+                                                        <div className="flex items-center text-right">
+                                                            <span className="text-slate-400 text-xs mr-4 block w-16 md:w-20">{item.empresas} empr.</span>
+                                                            <span className="font-black text-slate-800 w-16 md:w-24">R$ {item.valor} Bi</span>
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </FadeIn>
+
+                                <FadeIn delay={400}>
+                                    <div className="h-full bg-rose-50 p-8 md:p-10 rounded-[3rem] flex flex-col justify-center border border-rose-100 relative overflow-hidden mt-8 md:mt-0">
+                                        <div className="absolute top-0 right-0 p-8 opacity-10">
+                                            <IconTarget className="w-32 h-32 md:w-48 md:h-48 text-rose-500" />
+                                        </div>
+                                        <div className="relative z-10">
+                                            <h3 className="text-4xl md:text-5xl font-black text-rose-950 leading-tight mb-6">
+                                                A Fuga de <br/>Cérebros.
+                                            </h3>
+                                            <p className="text-rose-900 text-base md:text-lg font-light leading-relaxed mb-8">
+                                                Sem previsibilidade, nossos doutores migraram para ecossistemas estruturados na Europa e EUA. O Brasil forma o talento investindo milhões nas Universidades Federais, mas entrega o valor de graça para os concorrentes porque a indústria local não consegue absorvê-los.
+                                            </p>
+                                            <div className="bg-white/80 backdrop-blur-sm p-6 rounded-2xl shadow-sm border border-rose-100">
+                                                <p className="text-xs text-rose-500 uppercase tracking-widest font-bold mb-2">Reação Paliativa (2024)</p>
+                                                <p className="text-slate-800 text-sm font-medium">Programa <strong>Profix-CB</strong>: R$ 624 milhões emergenciais para tentar fixar mil doutores no Brasil.</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </FadeIn>
+                            </div>
+                        </div>
+                    </section>
+
+                    {/* SEÇÃO 5: SOLUÇÃO FINAL */}
+                    <section className="py-24 md:py-32 bg-slate-900 text-white px-6 text-center">
+                        <div className="max-w-5xl mx-auto">
+                            <FadeIn>
+                                <p className="text-blue-400 font-bold tracking-widest uppercase text-sm mb-4">O Caminho Adiante</p>
+                                <h2 className="text-5xl md:text-7xl font-black tracking-tighter mb-16 md:mb-20">Como Mudar o Jogo.</h2>
+                            </FadeIn>
+
+                            <div className="grid md:grid-cols-3 gap-12 text-left">
+                                <FadeIn delay={100}>
+                                    <div className="border-t border-slate-700 pt-8">
+                                        <div className="text-blue-400 mb-6"><IconShieldCheck className="w-10 h-10" /></div>
+                                        <h3 className="text-xl md:text-2xl font-bold mb-4 text-slate-100">1. Blindagem Constitucional</h3>
+                                        <p className="text-slate-400 text-sm leading-relaxed mb-4">
+                                            O Fundo Nacional (FNDCT) deve ser tratado como <strong>intocável</strong>. Inovação exige ciclos ininterruptos de pesquisa com garantia de dinheiro até o fim.
+                                        </p>
+                                    </div>
+                                </FadeIn>
+                                
+                                <FadeIn delay={300}>
+                                    <div className="border-t border-slate-700 pt-8">
+                                        <div className="text-blue-400 mb-6"><IconLightbulb className="w-10 h-10" /></div>
+                                        <h3 className="text-xl md:text-2xl font-bold mb-4 text-slate-100">2. Evolução da Lei do Bem</h3>
+                                        <p className="text-slate-400 text-sm leading-relaxed mb-4">
+                                            Premiar inovações disruptivas (tecnologia de alto risco) com taxas de dedução turbinadas e forçar a descentralização econômica para fora do eixo Rio-São Paulo.
+                                        </p>
+                                    </div>
+                                </FadeIn>
+
+                                <FadeIn delay={500}>
+                                    <div className="border-t border-slate-700 pt-8">
+                                        <div className="text-blue-400 mb-6"><IconZap className="w-10 h-10" /></div>
+                                        <h3 className="text-xl md:text-2xl font-bold mb-4 text-slate-100">3. Foco em Nichos</h3>
+                                        <p className="text-slate-400 text-sm leading-relaxed mb-4">
+                                            O Governo deve eleger 3 a 4 missões nacionais óbvias (ex: Transição Energética e Bioeconomia) e direcionar os recursos massivamente para essas áreas.
+                                        </p>
+                                    </div>
+                                </FadeIn>
+                            </div>
+
+                            <FadeIn delay={800}>
+                                <div className="mt-24 md:mt-32 border-t border-slate-800 pt-16">
+                                    <h2 className="text-2xl md:text-5xl font-light text-slate-300 leading-snug">
+                                        "O sucesso na inovação do século XXI não é um acidente geográfico. Ele é <strong className="text-white font-bold">irrevogavelmente moldado</strong> nas oficinas do plano político."
+                                    </h2>
+                                </div>
+                            </FadeIn>
+                        </div>
+                    </section>
+                    
+                    {/* FOOTER */}
+                    <footer className="bg-black py-12 px-6 text-center">
+                        <p className="text-slate-500 text-sm mb-2">Dados consolidados e interpretados a partir de fontes oficiais.</p>
+                        <p className="text-slate-600 text-xs flex flex-col md:flex-row justify-center items-center gap-2">
+                            <span>Índice Global de Inovação (2015-2025)</span>
+                            <span className="hidden md:inline">&bull;</span>
+                            <span>MCTI</span>
+                            <span className="hidden md:inline">&bull;</span>
+                            <span>OMPI</span>
+                        </p>
+                    </footer>
+                </div>
+            );
+        }
+
+        // Renderização Final
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<InnovationInfographic />);
+    </script>
+</body>
+</html>
